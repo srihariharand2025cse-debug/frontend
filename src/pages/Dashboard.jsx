@@ -8,7 +8,9 @@ import {
   Card,
   StatNumber,
   Button,
+  ErrorText,
 } from "../styles";
+import api, { getApiErrorMessage, getTaskCounts } from "../services/api";
 
 export default function Dashboard() {
   const [data, setData] = useState({
@@ -17,10 +19,31 @@ export default function Dashboard() {
     inProgress: 0,
     completed: 0,
   });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const nav = useNavigate();
 
-  // TODO: Load dashboard counts and the current user's role.
-  async function loadDashboard() {}
+  async function loadDashboard() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await api.get("/tasks");
+      const tasks = Array.isArray(response.data)
+        ? response.data
+        : response.data.tasks;
+
+      if (!Array.isArray(tasks)) {
+        throw new Error("The API returned an invalid task list.");
+      }
+
+      setData(getTaskCounts(tasks));
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, "Unable to load dashboard data."));
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
     loadDashboard();
@@ -35,22 +58,24 @@ export default function Dashboard() {
         </div>
         <Button onClick={() => nav("/tasks/create")}>+ Create Task</Button>
       </HeaderRow>
+      {loading && <Muted>Loading dashboard...</Muted>}
+      {error && <ErrorText>{error}</ErrorText>}
       <Grid>
         <Card>
           <Muted>Total Tasks</Muted>
-          <StatNumber>{data.total}</StatNumber>
+          <StatNumber>{loading || error ? "—" : data.total}</StatNumber>
         </Card>
         <Card>
           <Muted>Pending</Muted>
-          <StatNumber>{data.pending}</StatNumber>
+          <StatNumber>{loading || error ? "—" : data.pending}</StatNumber>
         </Card>
         <Card>
           <Muted>In Progress</Muted>
-          <StatNumber>{data.inProgress}</StatNumber>
+          <StatNumber>{loading || error ? "—" : data.inProgress}</StatNumber>
         </Card>
         <Card>
           <Muted>Completed</Muted>
-          <StatNumber>{data.completed}</StatNumber>
+          <StatNumber>{loading || error ? "—" : data.completed}</StatNumber>
         </Card>
       </Grid>
       <Card>

@@ -25,6 +25,7 @@ import CreateTask from "./pages/CreateTask";
 import Users from "./pages/Users";
 import Analytics from "./pages/Analytics";
 import SettingsPage from "./pages/Settings";
+import { TOKEN_STORAGE_KEY } from "./services/api";
 
 function LayoutShell({ children }) {
   const nav = useNavigate();
@@ -37,8 +38,10 @@ function LayoutShell({ children }) {
     ["/settings", "Settings", SettingsIcon],
   ];
 
-  // TODO: Add logout behavior when you implement authentication.
-  function logout() {}
+  function logout() {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    nav("/login", { replace: true });
+  }
 
   return (
     <Shell>

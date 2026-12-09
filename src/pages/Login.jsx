@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   LoginPage,
   LoginCard,
@@ -10,15 +11,35 @@ import {
   ErrorText,
   Muted,
 } from "../styles";
+import api, { getApiErrorMessage, TOKEN_STORAGE_KEY } from "../services/api";
 
 export default function Login() {
+  const nav = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  // TODO: Add frontend login behavior here.
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      const response = await api.post("/auth/login", { email, password });
+      const token = response.data.token || response.data.accessToken;
+
+      if (!token) {
+        throw new Error("The login response did not include an access token.");
+      }
+
+      localStorage.setItem(TOKEN_STORAGE_KEY, token);
+      nav("/dashboard", { replace: true });
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, "Unable to sign in."));
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -49,7 +70,9 @@ export default function Login() {
             />
           </Field>
           {error && <ErrorText>{error}</ErrorText>}
-          <Button>Login</Button>
+          <Button type="submit" disabled={loading}>
+            {loading ? "Signing in..." : "Login"}
+          </Button>
         </Form>
       </LoginCard>
     </LoginPage>

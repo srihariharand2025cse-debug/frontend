@@ -14,21 +14,69 @@ import {
   Empty,
   ErrorText,
 } from "../styles";
+import api, { getApiErrorMessage } from "../services/api";
 
 export default function Tasks() {
   const [tasks, setTasks] = useState([]);
   const [role, setRole] = useState("member");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busyTaskId, setBusyTaskId] = useState("");
   const nav = useNavigate();
 
-  // TODO: Load tasks and the current user's role.
-  async function load() {}
+  async function load() {
+    setLoading(true);
+    setError("");
 
-  // TODO: Send the selected status update and refresh the task list.
-  async function status(id, nextStatus) {}
+    try {
+      const [tasksResponse, userResponse] = await Promise.all([
+        api.get("/tasks"),
+        api.get("/auth/me"),
+      ]);
+      const taskList = Array.isArray(tasksResponse.data)
+        ? tasksResponse.data
+        : tasksResponse.data.tasks;
 
-  // TODO: Delete the selected task and refresh the task list.
-  async function remove(id) {}
+      if (!Array.isArray(taskList)) {
+        throw new Error("The API returned an invalid task list.");
+      }
+
+      setTasks(taskList);
+      setRole(userResponse.data.role || "member");
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, "Unable to load tasks."));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function status(id, nextStatus) {
+    setError("");
+    setBusyTaskId(id);
+
+    try {
+      await api.put(`/tasks/${id}`, { status: nextStatus });
+      await load();
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, "Unable to update the task."));
+    } finally {
+      setBusyTaskId("");
+    }
+  }
+
+  async function remove(id) {
+    setError("");
+    setBusyTaskId(id);
+
+    try {
+      await api.delete(`/tasks/${id}`);
+      await load();
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, "Unable to delete the task."));
+    } finally {
+      setBusyTaskId("");
+    }
+  }
 
   useEffect(() => {
     load();
@@ -46,7 +94,9 @@ export default function Tasks() {
         )}
       </HeaderRow>
       {error && <ErrorText>{error}</ErrorText>}
-      {tasks.length === 0 ? (
+      {loading ? (
+        <Muted>Loading tasks...</Muted>
+      ) : error ? null : tasks.length === 0 ? (
         <Empty>No tasks found.</Empty>
       ) : (
         <TaskGrid>
@@ -63,7 +113,10 @@ export default function Tasks() {
               <Muted>Assigned to: {task.assignedTo?.name || "—"}</Muted>
               {role === "admin" ? (
                 <Row style={{ marginTop: 14 }}>
-                  <SecondaryButton onClick={() => remove(task._id)}>
+                  <SecondaryButton
+                    onClick={() => remove(task._id)}
+                    disabled={busyTaskId === task._id}
+                  >
                     Delete
                   </SecondaryButton>
                 </Row>
@@ -72,6 +125,7 @@ export default function Tasks() {
                   <Select
                     value={task.status}
                     onChange={(event) => status(task._id, event.target.value)}
+                    disabled={busyTaskId === task._id}
                   >
                     <option value="pending">Pending</option>
                     <option value="in_progress">In Progress</option>
